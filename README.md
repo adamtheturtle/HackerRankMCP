@@ -12,7 +12,7 @@ Credentials remain in the host application or the standalone server's environmen
 ```swift
 .package(
     url: "https://github.com/adamtheturtle/HackerRankMCP.git",
-    from: "0.5.1"
+    from: "0.5.2"
 )
 ```
 

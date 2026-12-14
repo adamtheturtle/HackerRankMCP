@@ -1,6 +1,6 @@
 /// Single source of truth for the semver advertised by the standalone server.
 public enum HackerRankMCPVersion {
-    public static let semver = "0.5.0"
+    public static let semver = "0.5.2"
 }
 
 /// The semantic version advertised by the standalone server.
