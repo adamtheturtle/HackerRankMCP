@@ -107,7 +107,7 @@ Responses retain HTTP status, headers and JSON, including empty and pending resu
 The package uses HackerRankKit 0.12.1 for the complete API contract.
 
 
-## Embedding in RankBuddy
+## Embedding in HackerBuddy
 
 `HackerRankToolProvider` provides the embedded tool catalogue and handles requests.
 Its public initializer accepts a main-actor `context` closure and an asynchronous `makeClient` closure.
@@ -115,14 +115,14 @@ The context supplies a fresh `HackerRankMCPContext` containing accounts and the 
 The client factory can use the host's authenticated session or a mock backend.
 Credentials stay in the host's account store.
 
-RankBuddy supplies these closures from its Keychain account store and keeps its activity log, account resource and triage prompt in an app adapter.
+HackerBuddy supplies these closures from its Keychain account store and keeps its activity log, account resource and triage prompt in an app adapter.
 The library preserves its friendly tool names and result formats, including test-scoped `search_candidates`.
 The standalone `HackerRankProvider` entrypoint retains global `search_candidates` and its existing list response formats.
 Both entrypoints use the same canonical `api_` tools and friendly write tools.
 Writes remain disabled by default, including direct calls to tools that are not advertised.
 
-Release order: HackerRankKit, then HackerRankMCP, then RankBuddy.
-RankBuddy consumes released SDK and MCP package versions.
+Release order: HackerRankKit, then HackerRankMCP, then HackerBuddy.
+HackerBuddy consumes released SDK and MCP package versions.
 
 ## Question writes
 
