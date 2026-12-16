@@ -1,6 +1,6 @@
 //
 //  EmbeddedToolContractTests.swift
-//  rankbuddy-macosTests
+//  hackerbuddy-macosTests
 //
 
 import Foundation
@@ -12,7 +12,7 @@ import MCPKit
 import Testing
 
 // swiftlint:disable file_length type_body_length
-/// Coverage for the RankBuddy MCP tool catalogue (#9). Uses a seeded **demo** account so the
+/// Coverage for the HackerBuddy MCP tool catalogue (#9). Uses a seeded **demo** account so the
 /// tools dispatch through the in-process mock — no live credentials, deterministic results.
 @MainActor
 struct EmbeddedToolContractTests {

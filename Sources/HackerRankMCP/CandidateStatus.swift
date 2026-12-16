@@ -16,7 +16,7 @@ func candidateStatusLabel(_ status: Int?) -> String? {
 }
 
 
-// The embedded tools preserve RankBuddy's human-readable pipeline and attempt labels.
+// The embedded tools preserve HackerBuddy's human-readable pipeline and attempt labels.
 func candidateStatusLabel(_ status: Int?, atsState: Int?) -> String? {
     switch atsState {
     case 1: return "Test completed: evaluation required"
