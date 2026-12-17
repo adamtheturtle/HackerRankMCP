@@ -82,7 +82,6 @@ public struct HackerRankProvider: Sendable {
         if name.hasPrefix("api_") || (!Self.names.contains(name) && !Self.readOperations.contains(where: { $0.name == name })) {
             return await sharedTools.callTool(name, arguments: arguments)
         }
-        guard Self.names.contains(name) || Self.readOperations.contains(where: { $0.name == name }) else { return .error("Unknown tool: \(name)") }
 
         if let unexpected = unexpectedArguments(for: name, in: arguments) {
             return .error("Unexpected argument(s): \(unexpected)")
@@ -448,7 +447,8 @@ private func requiredIdentity(
 
 func compactJSONResult(_ value: Any) -> CallTool.Result {
     guard JSONSerialization.isValidJSONObject(value),
-          let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else {
+          let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
+    else {
         return .error("Could not encode the result.")
     }
     let text = String(decoding: data, as: UTF8.self)

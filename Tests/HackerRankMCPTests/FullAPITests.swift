@@ -3,14 +3,11 @@ import HackerRankKit
 import HackerRankKitMock
 @testable import HackerRankMCP
 import MCP
-import MCPKit
 import Testing
 
 struct FullAPITests {
-    @Test(arguments: [false, true])
-    func `all 76 documented operations are advertised and runnable with writes enabled`(embedded: Bool) async throws {
+    private func makeServer(embedded: Bool, account: HackerRankMCPAccount) async throws -> Server {
         let client = await MainActor.run { HackerRankClient.mock(key: "full-api-\(UUID().uuidString)") }
-        let account = HackerRankMCPAccount(name: "Demo", token: "v3-synthetic", scimToken: "scim-synthetic")
         let server = Server(name: "Test", version: "1")
         if embedded {
             let provider = HackerRankToolProvider(allowWrites: true, context: {
@@ -28,6 +25,13 @@ struct FullAPITests {
             )
             await provider.registerTools(on: server)
         }
+        return server
+    }
+
+    @Test(arguments: [false, true])
+    func `all 76 documented operations are advertised and runnable with writes enabled`(embedded: Bool) async throws {
+        let account = HackerRankMCPAccount(name: "Demo", token: "v3-synthetic", scimToken: "scim-synthetic")
+        let server = try await makeServer(embedded: embedded, account: account)
         let (clientTransport, serverTransport) = InMemoryTransport.makePair()
         let session = Client(name: "Test", version: "1")
         try await server.start(transport: serverTransport)

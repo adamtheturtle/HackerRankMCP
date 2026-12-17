@@ -25,7 +25,7 @@ struct QuestionWriteContractTests {
     }
 
     @Test
-    func schemasUseTheSDKTypes() async throws {
+    func schemasUseTheSDKTypes() throws {
         let (provider, _) = try provider()
         for name in ["create_question", "update_question"] {
             let tool = try #require(provider.tools.first { $0.name == name })

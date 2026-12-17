@@ -10,7 +10,10 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0"),
-        .package(url: "https://github.com/adamtheturtle/MCPKit.git", revision: "61fb72921c29403f232c5272b0f37f8cda8efcbe"),
+        .package(
+            url: "https://github.com/adamtheturtle/MCPKit.git",
+            revision: "61fb72921c29403f232c5272b0f37f8cda8efcbe"
+        ),
         .package(url: "https://github.com/adamtheturtle/HackerRankKit.git", exact: "0.12.1"),
     ],
     targets: [

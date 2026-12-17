@@ -27,7 +27,7 @@ extension HackerRankToolProvider {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             let data = try encoder.encode(result)
-            return .text(String(decoding: data, as: UTF8.self))
+            return .text(String(data: data, encoding: .utf8) ?? "{}")
         } catch let HackerRankError.http(0, message) {
             return .error(message)
         } catch {

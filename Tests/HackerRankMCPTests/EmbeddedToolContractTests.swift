@@ -68,7 +68,7 @@ struct EmbeddedToolContractTests {
         return ""
     }
 
-    @Test func `tools advertise the read-only catalogue`() async {
+    @Test func `tools advertise the read-only catalogue`() {
         let names = provider().tools.map(\.name)
         #expect(names.contains("list_accounts"))
         #expect(names.contains("list_tests"))
@@ -356,7 +356,7 @@ struct EmbeddedToolContractTests {
 
     // MARK: - Server-side people/candidate search (#104)
 
-    @Test func `the catalogue advertises the server-side search tools`() async {
+    @Test func `the catalogue advertises the server-side search tools`() {
         let names = provider().tools.map(\.name)
         #expect(names.contains("search_users"))
         #expect(names.contains("search_candidates"))
@@ -397,7 +397,7 @@ struct EmbeddedToolContractTests {
 
     // MARK: - Write tools (#73)
 
-    @Test func `write tools are hidden while writes are off`() async {
+    @Test func `write tools are hidden while writes are off`() {
         let names = provider().tools.map(\.name)
         #expect(!names.contains("create_test"))
         #expect(!names.contains("delete_test"))
@@ -411,7 +411,7 @@ struct EmbeddedToolContractTests {
         #expect(text(result).contains("disabled"))
     }
 
-    @Test func `write tools are advertised when writes are on`() async {
+    @Test func `write tools are advertised when writes are on`() {
         let tools = writeProvider().tools
         let names = tools.map(\.name)
         #expect(names.contains("create_test"))
