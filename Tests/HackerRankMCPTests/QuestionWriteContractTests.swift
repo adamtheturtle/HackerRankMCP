@@ -28,7 +28,7 @@ struct QuestionWriteContractTests {
     func schemasUseTheSDKTypes() async throws {
         let (provider, _) = try provider()
         for name in ["create_question", "update_question"] {
-            let tool = try #require(await provider.tools().first { $0.name == name })
+            let tool = try #require(provider.tools.first { $0.name == name })
             let schema = try JSONDecoder().decode(
                 HackerRankJSONValue.self,
                 from: JSONEncoder().encode(tool.inputSchema)
@@ -144,7 +144,7 @@ struct QuestionWriteContractTests {
     @Test
     func hiddenWriteToolsStayDisabled() async throws {
         let (provider, recorder) = try provider(allowWrites: false)
-        #expect(await provider.tools().allSatisfy { $0.annotations.readOnlyHint == true })
+        #expect(provider.tools.allSatisfy { $0.annotations.readOnlyHint == true })
         let friendly = await provider.callTool("update_question", arguments: [
             "question_id": .string("q1"), "name": .string("Renamed")
         ])

@@ -11,18 +11,29 @@ struct FullAPITests {
     func `all 76 documented operations are advertised and runnable with writes enabled`(embedded: Bool) async throws {
         let client = await MainActor.run { HackerRankClient.mock(key: "full-api-\(UUID().uuidString)") }
         let account = HackerRankMCPAccount(name: "Demo", token: "v3-synthetic", scimToken: "scim-synthetic")
-        let provider: any MCPToolProvider = if embedded {
-            HackerRankToolProvider(allowWrites: true, context: {
+        let server = Server(name: "Test", version: "1")
+        if embedded {
+            let provider = HackerRankToolProvider(allowWrites: true, context: {
                 HackerRankMCPContext(accounts: [account], currentAccountID: account.id)
             }, makeClient: { _ in client })
+            for tool in provider.tools {
+                await server.addTool(tool) { arguments, _ in
+                    await provider.callTool(tool.name, arguments: arguments)
+                }
+            }
         } else {
-            try HackerRankProvider(
+            let provider = try HackerRankProvider(
                 accountSet: HackerRankMCPAccountSet(accounts: [account]),
                 clientCache: HackerRankClientCache { _ in client }, allowWrites: true
             )
+            await provider.registerTools(on: server)
         }
+        let (clientTransport, serverTransport) = InMemoryTransport.makePair()
+        let session = Client(name: "Test", version: "1")
+        try await server.start(transport: serverTransport)
+        _ = try await session.connect(transport: clientTransport)
         let catalogue = try HackerRankClient.apiCatalogue()
-        let tools = await provider.tools()
+        let tools = try await session.listTools().tools
         #expect(Set(tools.filter { $0.name.hasPrefix("api_") }.map(\.name)) == Set(catalogue.operations.map(\.id)))
         for operation in catalogue.operations {
             var path: [String: Value] = [:]
@@ -39,7 +50,7 @@ struct FullAPITests {
             if operation.bodyRequired {
                 arguments["body"] = .object([:])
             }
-            let result = try await provider.callTool(operation.id, arguments: arguments)
+            let result = try await session.callTool(name: operation.id, arguments: arguments)
             #expect(result.isError != true, "\(operation.id) must have a runnable handler")
             let text = result.content.compactMap { content -> String? in
                 if case let .text(text, _, _) = content {
@@ -50,12 +61,14 @@ struct FullAPITests {
             #expect(!text.contains(account.token))
             #expect(!text.contains(account.scimToken ?? "not-a-real-token"))
         }
+        await session.disconnect()
+        await server.stop()
     }
 
     @Test func `disabled writes cannot be invoked by name`() async throws {
         let account = HackerRankMCPAccount(name: "Demo", token: "synthetic")
         let provider = try HackerRankProvider(accountSet: HackerRankMCPAccountSet(accounts: [account]))
-        let tools = await provider.tools()
+        let tools = provider.tools
         #expect(!tools.contains { $0.name == "api_create_user" })
         let result = await provider.callTool("api_create_user", arguments: ["body": .object([:])])
         #expect(result.isError == true)

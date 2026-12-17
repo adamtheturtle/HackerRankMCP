@@ -52,8 +52,8 @@ struct HostIntegrationTests {
         let host = Host(accounts: [account], selected: account.id)
         let embedded = host.provider()
         let standalone = try HackerRankProvider(accountSet: HackerRankMCPAccountSet(accounts: [account]))
-        let global = try #require(await standalone.tools().first { $0.name == "search_candidates" })
-        let perTest = try #require(await embedded.tools().first { $0.name == "search_candidates" })
+        let global = try #require(standalone.tools.first { $0.name == "search_candidates" })
+        let perTest = try #require(embedded.tools.first { $0.name == "search_candidates" })
         let encoder = JSONEncoder()
         let globalSchema = try String(decoding: encoder.encode(global.inputSchema), as: UTF8.self)
         let testSchema = try String(decoding: encoder.encode(perTest.inputSchema), as: UTF8.self)
@@ -76,7 +76,7 @@ struct HostIntegrationTests {
             #expect(result.isError == true)
         }
         #expect(host.requests.isEmpty)
-        #expect(await provider.tools().allSatisfy { $0.annotations.readOnlyHint == true })
+        #expect(provider.tools.allSatisfy { $0.annotations.readOnlyHint == true })
     }
 
     @Test func `host failures cannot leak response bodies or credentials`() async {

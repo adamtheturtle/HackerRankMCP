@@ -13,7 +13,7 @@ struct ReadOperationsTests {
             accountSet: HackerRankMCPAccountSet(accounts: [account]),
             clientCache: HackerRankClientCache { _ in client }
         )
-        let tools = await provider.tools()
+        let tools = provider.tools
         #expect(Set(tools.map(\.name)).count == tools.count)
         for operation in HackerRankProvider.readOperations {
             var arguments: [String: Value] = [:]

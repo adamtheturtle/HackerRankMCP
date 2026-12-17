@@ -36,7 +36,7 @@ final class HackerRankClientCache: Sendable {
     }
 }
 
-public struct HackerRankProvider: MCPToolProvider {
+public struct HackerRankProvider: Sendable {
     public let accountSet: HackerRankMCPAccountSet
     public let allowWrites: Bool
     let clientCache: HackerRankClientCache
@@ -63,20 +63,29 @@ public struct HackerRankProvider: MCPToolProvider {
         )
     }
 
-    public func tools() async -> [Tool] {
+    public var tools: [Tool] {
         let existing = mcpTools(from: Self.descriptors + Self.readDescriptors)
         let names = Set(existing.map(\.name))
-        return existing + (await sharedTools.tools()).filter { !names.contains($0.name) }
+        return existing + sharedTools.tools.filter { !names.contains($0.name) }
+    }
+
+    /// Register the enabled tools before starting the SDK server.
+    public func registerTools(on server: Server) async {
+        for tool in tools {
+            await server.addTool(tool) { arguments, _ in
+                await callTool(tool.name, arguments: arguments)
+            }
+        }
     }
 
     public func callTool(_ name: String, arguments: [String: Value]?) async -> CallTool.Result {
         if name.hasPrefix("api_") || (!Self.names.contains(name) && !Self.readOperations.contains(where: { $0.name == name })) {
             return await sharedTools.callTool(name, arguments: arguments)
         }
-        guard Self.names.contains(name) || Self.readOperations.contains(where: { $0.name == name }) else { return errorResult("Unknown tool: \(name)") }
+        guard Self.names.contains(name) || Self.readOperations.contains(where: { $0.name == name }) else { return .error("Unknown tool: \(name)") }
 
         if let unexpected = unexpectedArguments(for: name, in: arguments) {
-            return errorResult("Unexpected argument(s): \(unexpected)")
+            return .error("Unexpected argument(s): \(unexpected)")
         }
 
         // list_accounts is config-local: it must not resolve an account argument.
@@ -88,11 +97,11 @@ public struct HackerRankProvider: MCPToolProvider {
 
         let accountArg = typedStringArgument(arguments, "account")
         if case .invalidType = accountArg {
-            return errorResult("account must be a string account name or UUID.")
+            return .error("account must be a string account name or UUID.")
         }
         let requested = accountArg.stringValue
         guard let account = accountSet.resolve(requested) else {
-            return errorResult("No HackerRank account matches \"\(requested ?? "")\".")
+            return .error("No HackerRank account matches \"\(requested ?? "")\".")
         }
 
         if let operation = Self.readOperations.first(where: { $0.name == name }) {
@@ -100,16 +109,16 @@ public struct HackerRankProvider: MCPToolProvider {
         }
 
         let cursorResult = requiredIdentity(arguments, "cursor", required: false)
-        if case let .error(message) = cursorResult { return errorResult(message) }
+        if case let .error(message) = cursorResult { return .error(message) }
 
         switch name {
         case "list_candidates":
             let testIDResult = requiredIdentity(arguments, "test_id", required: true)
             switch testIDResult {
             case let .error(message):
-                return errorResult(message)
+                return .error(message)
             case .missing:
-                return missing("test_id")
+                return missingArgument("test_id")
             case let .value(id):
                 return await list(name, account: account, cursor: cursorResult.value, testID: id)
             }
@@ -250,7 +259,7 @@ public struct HackerRankProvider: MCPToolProvider {
                     ]
                 }
             case "list_candidates":
-                guard let testID else { return missing("test_id") }
+                guard let testID else { return missingArgument("test_id") }
                 let page = try await client.candidatesPage(testID: testID, after: cursor)
                 payload = pagePayload(page, key: "candidates", account: account) {
                     [
@@ -308,11 +317,11 @@ public struct HackerRankProvider: MCPToolProvider {
                     ]
                 }
             default:
-                return errorResult("Unknown tool: \(name)")
+                return .error("Unknown tool: \(name)")
             }
             return compactJSONResult(payload)
         } catch {
-            return errorResult(toolErrorMessage(error))
+            return .error(toolErrorMessage(error))
         }
     }
 
@@ -438,22 +447,10 @@ private func requiredIdentity(
 }
 
 func compactJSONResult(_ value: Any) -> CallTool.Result {
-    guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else {
-        return errorResult("Could not encode the result.")
+    guard JSONSerialization.isValidJSONObject(value),
+          let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else {
+        return .error("Could not encode the result.")
     }
     let text = String(decoding: data, as: UTF8.self)
-    return CallTool.Result(
-        content: [.text(text: text, annotations: nil, _meta: nil)]
-    )
-}
-
-func errorResult(_ message: String) -> CallTool.Result {
-    CallTool.Result(
-        content: [.text(text: message, annotations: nil, _meta: nil)],
-        isError: true
-    )
-}
-
-private func missing(_ name: String) -> CallTool.Result {
-    errorResult("Missing required argument: \(name)")
+    return .text(text)
 }

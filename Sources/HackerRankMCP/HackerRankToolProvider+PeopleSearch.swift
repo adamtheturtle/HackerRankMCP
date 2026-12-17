@@ -25,12 +25,12 @@ extension HackerRankToolProvider {
         case "search_users":
             guard let rawQuery = stringArgument(arguments, "query") else { return missingArgument("query") }
             guard let query = Self.validatedSearchQuery(rawQuery) else {
-                return errorResult("`query` must contain non-whitespace text.")
+                return .error("`query` must contain non-whitespace text.")
             }
 
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await searchUsers(query: query, cursor: cursor, account: account)
@@ -38,16 +38,16 @@ extension HackerRankToolProvider {
         case "search_candidates":
             guard let rawTestID = stringArgument(arguments, "test_id"),
                   let testID = Self.normalizedOptionalString(rawTestID) else {
-                return errorResult("`test_id` is required and must not be empty.")
+                return .error("`test_id` is required and must not be empty.")
             }
             guard let rawQuery = stringArgument(arguments, "query") else { return missingArgument("query") }
             guard let query = Self.validatedSearchQuery(rawQuery) else {
-                return errorResult("`query` must contain non-whitespace text.")
+                return .error("`query` must contain non-whitespace text.")
             }
 
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await searchCandidates(
@@ -58,13 +58,13 @@ extension HackerRankToolProvider {
             )
 
         default:
-            return errorResult("Unknown tool: \(name)")
+            return .error("Unknown tool: \(name)")
         }
     }
 
     @MainActor
     private func searchUsers(query: String, cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).searchUsers(query: query, after: cursor)
@@ -77,7 +77,7 @@ extension HackerRankToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ])
         } catch {
-            return errorResult("Couldn't search users: \(toolErrorMessage(error))")
+            return .error("Couldn't search users: \(toolErrorMessage(error))")
         }
     }
 
@@ -88,14 +88,14 @@ extension HackerRankToolProvider {
         cursor: String?,
         account: String?
     ) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved))
                 .searchCandidates(testID: testID, query: query, after: cursor)
             let items = page.items.compactMap(Self.candidatePayload)
             guard items.count == page.items.count else {
-                return errorResult("HackerRank returned a candidate without a usable ID.")
+                return .error("HackerRank returned a candidate without a usable ID.")
             }
 
             return jsonResult([
@@ -104,7 +104,7 @@ extension HackerRankToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ])
         } catch {
-            return errorResult("Couldn't search candidates: \(toolErrorMessage(error))")
+            return .error("Couldn't search candidates: \(toolErrorMessage(error))")
         }
     }
 }

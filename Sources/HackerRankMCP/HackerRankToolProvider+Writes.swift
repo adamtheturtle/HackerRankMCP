@@ -64,7 +64,7 @@ extension HackerRankToolProvider {
         if let result = await callTeamInterviewWriteTool(name, arguments, account: account) {
             return result
         }
-        return errorResult("Unknown tool: \(name)")
+        return .error("Unknown tool: \(name)")
     }
 
     // swiftlint:disable:next cyclomatic_complexity
@@ -169,25 +169,25 @@ extension HackerRankToolProvider {
         guard let rawName = stringArgument(arguments, "name") else { return missingArgument("name") }
 
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return errorResult("`name` must not be empty.") }
+        guard !name.isEmpty else { return .error("`name` must not be empty.") }
         guard TestNameValidation.isValid(name) else {
-            return errorResult("`name` can be at most \(TestNameValidation.maxLength) characters.")
+            return .error("`name` can be at most \(TestNameValidation.maxLength) characters.")
         }
 
         if let error = testWriteValidationError(arguments, requireCreateFields: true) {
-            return errorResult(error)
+            return .error(error)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
         guard let duration = intArgument(arguments, "duration"), duration > 0 else {
-            return errorResult("`duration` is required and must be greater than zero.")
+            return .error("`duration` is required and must be greater than zero.")
         }
         guard let roleIDs = stringArrayArgument(arguments, "role_ids"), !roleIDs.isEmpty else {
-            return errorResult("`role_ids` is required and must contain at least one role id.")
+            return .error("`role_ids` is required and must contain at least one role id.")
         }
 
         let experience = stringArrayArgument(arguments, "experience") ?? ["Senior"]
         guard !experience.isEmpty else {
-            return errorResult("`experience` must contain at least one level.")
+            return .error("`experience` must contain at least one level.")
         }
 
         do {
@@ -199,7 +199,7 @@ extension HackerRankToolProvider {
                 options: testWriteOptions(arguments)
             )
             guard let createdID = Self.validatedCreatedID(created.id) else {
-                return errorResult("HackerRank created the test but returned no test ID.")
+                return .error("HackerRank created the test but returned no test ID.")
             }
 
             return jsonResult([
@@ -207,7 +207,7 @@ extension HackerRankToolProvider {
                 "created_test": ["id": createdID, "name": created.name ?? name]
             ])
         } catch {
-            return errorResult("Couldn't create test: \(toolErrorMessage(error))")
+            return .error("Couldn't create test: \(toolErrorMessage(error))")
         }
     }
 
@@ -391,18 +391,18 @@ extension HackerRankToolProvider {
         guard let rawTestID = stringArgument(arguments, "test_id") else { return missingArgument("test_id") }
         guard let rawName = stringArgument(arguments, "name") else { return missingArgument("name") }
         guard let testID = Self.normalizedOptionalString(rawTestID) else {
-            return errorResult("`test_id` must not be empty.")
+            return .error("`test_id` must not be empty.")
         }
 
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard TestNameValidation.isValid(name) else {
-            return errorResult("`name` must contain 1 to \(TestNameValidation.maxLength) characters.")
+            return .error("`name` must contain 1 to \(TestNameValidation.maxLength) characters.")
         }
 
         if let error = testWriteValidationError(arguments) {
-            return errorResult(error)
+            return .error(error)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let updated = try await (client(for: resolved)).updateTest(
@@ -415,7 +415,7 @@ extension HackerRankToolProvider {
                 "updated_test": ["id": updated.id ?? testID, "name": updated.name ?? name]
             ])
         } catch {
-            return errorResult("Couldn't update test: \(toolErrorMessage(error))")
+            return .error("Couldn't update test: \(toolErrorMessage(error))")
         }
     }
 
@@ -423,9 +423,9 @@ extension HackerRankToolProvider {
     private func archiveTestTool(_ arguments: [String: Value]?, account: String?) async -> CallTool.Result {
         guard let rawTestID = stringArgument(arguments, "test_id") else { return missingArgument("test_id") }
         guard let testID = Self.normalizedOptionalString(rawTestID) else {
-            return errorResult("`test_id` must not be empty.")
+            return .error("`test_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             try await (client(for: resolved)).archiveTest(testID: testID)
@@ -434,7 +434,7 @@ extension HackerRankToolProvider {
                 "archived_test": ["id": testID, "archived": true]
             ])
         } catch {
-            return errorResult("Couldn't archive test: \(toolErrorMessage(error))")
+            return .error("Couldn't archive test: \(toolErrorMessage(error))")
         }
     }
 
@@ -443,14 +443,14 @@ extension HackerRankToolProvider {
         guard let rawTestID = stringArgument(arguments, "test_id") else { return missingArgument("test_id") }
 
         let testID = rawTestID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !testID.isEmpty else { return errorResult("`test_id` must not be empty.") }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard !testID.isEmpty else { return .error("`test_id` must not be empty.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).deleteTest(testID: testID)
             return jsonResult(["account": resolved.label, "deleted_test_id": testID, "deleted": true])
         } catch {
-            return errorResult("Couldn't delete test: \(toolErrorMessage(error))")
+            return .error("Couldn't delete test: \(toolErrorMessage(error))")
         }
     }
 
@@ -464,27 +464,27 @@ extension HackerRankToolProvider {
 
         let testID = rawTestID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let email = Self.normalizedOptionalString(rawEmail) else {
-            return errorResult("`email` must not be empty.")
+            return .error("`email` must not be empty.")
         }
         guard EmailValidation.isLikelyValid(email) else {
-            return errorResult("`email` must be a valid email address.")
+            return .error("`email` must be a valid email address.")
         }
-        guard !testID.isEmpty else { return errorResult("`test_id` must not be empty.") }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard !testID.isEmpty else { return .error("`test_id` must not be empty.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         let additionalTime = intArgument(arguments, "additional_time")
         guard CandidateInviteValidation.isValid(additionalTime: additionalTime) else {
-            return errorResult("`additional_time` must be a whole number from 0 to 1,440 minutes.")
+            return .error("`additional_time` must be a whole number from 0 to 1,440 minutes.")
         }
         guard !hasInvalidStringArrayElements(arguments, "tags") else {
-            return errorResult("Every `tags` array item must be a non-empty string.")
+            return .error("Every `tags` array item must be a non-empty string.")
         }
 
         let fullName = stringArgument(arguments, "full_name")
         let tags = stringArrayArgument(arguments, "tags")
         let evaluatorEmail = Self.normalizedOptionalString(stringArgument(arguments, "evaluator_email"))
         guard evaluatorEmail.map(EmailValidation.isLikelyValid) ?? true else {
-            return errorResult("`evaluator_email` must be a valid email address.")
+            return .error("`evaluator_email` must be a valid email address.")
         }
 
         let emailSubject = stringArgument(arguments, "email_subject")
@@ -496,21 +496,21 @@ extension HackerRankToolProvider {
         let validFrom = Self.normalizedOptionalString(stringArgument(arguments, "valid_from"))
         let validUntil = Self.normalizedOptionalString(stringArgument(arguments, "valid_until"))
         guard finishURL.map({ remoteWebURL(from: $0) != nil }) ?? true else {
-            return errorResult("`finish_url` must be a valid HTTP or HTTPS URL.")
+            return .error("`finish_url` must be a valid HTTP or HTTPS URL.")
         }
         guard resultURL.map({ remoteWebURL(from: $0) != nil }) ?? true else {
-            return errorResult("`result_url` must be a valid HTTP or HTTPS URL.")
+            return .error("`result_url` must be a valid HTTP or HTTPS URL.")
         }
 
         if let issue = CandidateInviteValidation.validityTimestampIssue(
             validFrom: validFrom,
             validUntil: validUntil
         ) {
-            return errorResult(issue)
+            return .error(issue)
         }
 
         if CandidateInviteValidation.validityOrderIssue(validFrom: validFrom, validUntil: validUntil) != nil {
-            return errorResult("`valid_until` must be later than `valid_from`.")
+            return .error("`valid_until` must be later than `valid_from`.")
         }
 
         if let issue = CandidateInviteValidation.textIssue(.init(
@@ -522,7 +522,7 @@ extension HackerRankToolProvider {
             atsCandidateID: atsCandidateID,
             atsRequisitionID: atsRequisitionID
         )) {
-            return errorResult(issue)
+            return .error(issue)
         }
 
         do {
@@ -550,7 +550,7 @@ extension HackerRankToolProvider {
                 )
             )
             guard let invitedID = Self.validatedCreatedID(invited.id) else {
-                return errorResult("HackerRank invited the candidate but returned no candidate ID.")
+                return .error("HackerRank invited the candidate but returned no candidate ID.")
             }
 
             return jsonResult([
@@ -558,7 +558,7 @@ extension HackerRankToolProvider {
                 "invited_candidate": ["id": invitedID, "email": invited.email ?? email]
             ])
         } catch {
-            return errorResult("Couldn't invite candidate: \(toolErrorMessage(error))")
+            return .error("Couldn't invite candidate: \(toolErrorMessage(error))")
         }
     }
 
@@ -572,13 +572,13 @@ extension HackerRankToolProvider {
             return missingArgument("candidate_id")
         }
         guard let testID = Self.normalizedOptionalString(rawTestID) else {
-            return errorResult("`test_id` must not be empty.")
+            return .error("`test_id` must not be empty.")
         }
         guard let candidateID = Self.normalizedOptionalString(rawCandidateID) else {
-            return errorResult("`candidate_id` must not be empty.")
+            return .error("`candidate_id` must not be empty.")
         }
         guard Self.hasCandidateUpdate(arguments) else {
-            return errorResult("At least one candidate field must be provided.")
+            return .error("At least one candidate field must be provided.")
         }
 
         let rawFinishURL = Self.normalizedOptionalString(stringArgument(arguments, "test_finish_url"))
@@ -593,22 +593,22 @@ extension HackerRankToolProvider {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let tags = stringArrayArgument(arguments, "tags", preservingEmpty: true)
         if let error = Self.candidateWindowError(from: validFrom, until: validTo) {
-            return errorResult(error)
+            return .error(error)
         }
         if hasInvalidStringArrayElements(arguments, "tags") {
-            return errorResult("`tags` must contain only non-empty strings.")
+            return .error("`tags` must contain only non-empty strings.")
         }
         guard atsState.map({ CandidateATSState(rawValue: $0) != nil }) ?? true else {
-            return errorResult("`ats_state` must be a documented HackerRank ATS state from 0 to 22.")
+            return .error("`ats_state` must be a documented HackerRank ATS state from 0 to 22.")
         }
         guard rawFinishURL == nil || finishURL != nil else {
-            return errorResult("`test_finish_url` must be a valid HTTP or HTTPS URL.")
+            return .error("`test_finish_url` must be a valid HTTP or HTTPS URL.")
         }
         guard rawResultURL == nil || resultURL != nil else {
-            return errorResult("`test_result_url` must be a valid HTTP or HTTPS URL.")
+            return .error("`test_result_url` must be a valid HTTP or HTTPS URL.")
         }
         guard evaluatorEmail.map(EmailValidation.isLikelyValid) ?? true else {
-            return errorResult("`evaluator_email` must be a valid email address.")
+            return .error("`evaluator_email` must be a valid email address.")
         }
 
         if let issue = CandidateInviteValidation.textIssue(.init(
@@ -620,9 +620,9 @@ extension HackerRankToolProvider {
             atsCandidateID: nil,
             atsRequisitionID: nil
         )) {
-            return errorResult(issue)
+            return .error(issue)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let updated = try await (client(for: resolved)).updateCandidate(
@@ -649,7 +649,7 @@ extension HackerRankToolProvider {
                 ]
             ])
         } catch {
-            return errorResult("Couldn't update candidate: \(toolErrorMessage(error))")
+            return .error("Couldn't update candidate: \(toolErrorMessage(error))")
         }
     }
 
@@ -660,12 +660,12 @@ extension HackerRankToolProvider {
             return missingArgument("candidate_id")
         }
         guard let testID = Self.normalizedOptionalString(rawTestID) else {
-            return errorResult("`test_id` must not be empty.")
+            return .error("`test_id` must not be empty.")
         }
         guard let candidateID = Self.normalizedOptionalString(rawCandidateID) else {
-            return errorResult("`candidate_id` must not be empty.")
+            return .error("`candidate_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).cancelCandidateInvite(
@@ -676,7 +676,7 @@ extension HackerRankToolProvider {
                 "account": resolved.label, "test_id": testID, "candidate_id": candidateID, "cancelled": true
             ])
         } catch {
-            return errorResult("Couldn't cancel candidate invite: \(toolErrorMessage(error))")
+            return .error("Couldn't cancel candidate invite: \(toolErrorMessage(error))")
         }
     }
 
@@ -687,12 +687,12 @@ extension HackerRankToolProvider {
             return missingArgument("candidate_id")
         }
         guard let testID = Self.normalizedOptionalString(rawTestID) else {
-            return errorResult("`test_id` must not be empty.")
+            return .error("`test_id` must not be empty.")
         }
         guard let candidateID = Self.normalizedOptionalString(rawCandidateID) else {
-            return errorResult("`candidate_id` must not be empty.")
+            return .error("`candidate_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).deleteCandidateReport(
@@ -703,7 +703,7 @@ extension HackerRankToolProvider {
                 "account": resolved.label, "test_id": testID, "candidate_id": candidateID, "deleted_report": true
             ])
         } catch {
-            return errorResult("Couldn't delete candidate report: \(toolErrorMessage(error))")
+            return .error("Couldn't delete candidate report: \(toolErrorMessage(error))")
         }
     }
 
@@ -716,7 +716,7 @@ extension HackerRankToolProvider {
 
         let email = rawEmail.trimmingCharacters(in: .whitespacesAndNewlines)
         guard EmailValidation.isLikelyValid(email) else {
-            return errorResult("`email` must be a valid email address.")
+            return .error("`email` must be a valid email address.")
         }
 
         // POST /users requires email, firstname, role, and a team (the server rejects the
@@ -730,19 +730,19 @@ extension HackerRankToolProvider {
         let firstName = rawFirstName.trimmingCharacters(in: .whitespacesAndNewlines)
         let lastName = Self.normalizedOptionalString(stringArgument(arguments, "last_name"))
         let role = rawRole.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !firstName.isEmpty else { return errorResult("`first_name` must not be empty.") }
+        guard !firstName.isEmpty else { return .error("`first_name` must not be empty.") }
 
         if let issue = UserNameValidation.issue(firstName: firstName, lastName: lastName) {
-            return errorResult(issue)
+            return .error(issue)
         }
         guard ["recruiter", "developer", "interviewer"].contains(role) else {
-            return errorResult("`role` must be recruiter, developer, or interviewer.")
+            return .error("`role` must be recruiter, developer, or interviewer.")
         }
         guard let rawTeamID = stringArgument(arguments, "team_id") else { return missingArgument("team_id") }
 
         let teamID = rawTeamID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !teamID.isEmpty else { return errorResult("`team_id` must not be empty.") }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard !teamID.isEmpty else { return .error("`team_id` must not be empty.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let created = try await (client(for: resolved)).createUser(
@@ -753,7 +753,7 @@ extension HackerRankToolProvider {
                 lastName: lastName
             )
             guard let userID = Self.validatedCreatedID(created.id) else {
-                return errorResult("HackerRank created the user but returned no user ID.")
+                return .error("HackerRank created the user but returned no user ID.")
             }
 
             return jsonResult([
@@ -761,7 +761,7 @@ extension HackerRankToolProvider {
                 "created_user": ["id": userID, "email": created.email ?? email]
             ])
         } catch {
-            return errorResult("Couldn't create user: \(toolErrorMessage(error))")
+            return .error("Couldn't create user: \(toolErrorMessage(error))")
         }
     }
 
@@ -770,10 +770,10 @@ extension HackerRankToolProvider {
     private func updateUserTool(_ arguments: [String: Value]?, account: String?) async -> CallTool.Result {
         guard let rawUserID = stringArgument(arguments, "user_id") else { return missingArgument("user_id") }
         guard let userID = Self.normalizedOptionalString(rawUserID) else {
-            return errorResult("`user_id` must not be empty.")
+            return .error("`user_id` must not be empty.")
         }
         guard Self.hasUserUpdate(arguments) else {
-            return errorResult("At least one user field must be provided.")
+            return .error("At least one user field must be provided.")
         }
 
         let rawRole = stringArgument(arguments, "role")
@@ -784,20 +784,20 @@ extension HackerRankToolProvider {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let allowedRoles = ["recruiter", "developer", "interviewer"]
         guard rawRole == nil || role.map(allowedRoles.contains) == true else {
-            return errorResult("`role` must be recruiter, developer, or interviewer.")
+            return .error("`role` must be recruiter, developer, or interviewer.")
         }
 
         if let firstName, let issue = UserNameValidation.firstNameIssue(firstName) {
-            return errorResult(issue)
+            return .error(issue)
         }
         if let issue = UserNameValidation.lastNameIssue(lastName) {
-            return errorResult(issue)
+            return .error(issue)
         }
 
         if let invalidKey = Self.invalidUserPermissionKey(arguments) {
-            return errorResult("`\(invalidKey)` must be a permission level from 0 to 3.")
+            return .error("`\(invalidKey)` must be a permission level from 0 to 3.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let updated = try await (client(for: resolved)).updateUser(
@@ -829,7 +829,7 @@ extension HackerRankToolProvider {
                 ]
             ])
         } catch {
-            return errorResult("Couldn't update user: \(toolErrorMessage(error))")
+            return .error("Couldn't update user: \(toolErrorMessage(error))")
         }
     }
 
@@ -837,15 +837,15 @@ extension HackerRankToolProvider {
     private func lockUserTool(_ arguments: [String: Value]?, account: String?) async -> CallTool.Result {
         guard let rawUserID = stringArgument(arguments, "user_id") else { return missingArgument("user_id") }
         guard let userID = Self.normalizedOptionalString(rawUserID) else {
-            return errorResult("`user_id` must not be empty.")
+            return .error("`user_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).lockUser(id: userID)
             return jsonResult(["account": resolved.label, "locked_user_id": userID, "locked": true])
         } catch {
-            return errorResult("Couldn't lock user: \(toolErrorMessage(error))")
+            return .error("Couldn't lock user: \(toolErrorMessage(error))")
         }
     }
 
@@ -856,24 +856,24 @@ extension HackerRankToolProvider {
         guard let rawName = stringArgument(arguments, "name") else { return missingArgument("name") }
         guard let rawType = stringArgument(arguments, "type") else { return missingArgument("type") }
         guard let name = Self.normalizedOptionalString(rawName) else {
-            return errorResult("`name` must not be empty.")
+            return .error("`name` must not be empty.")
         }
         guard let type = Self.normalizedQuestionType(rawType) else {
-            return errorResult(Self.questionTypeRequirement)
+            return .error(Self.questionTypeRequirement)
         }
         guard let problemStatement = Self.normalizedOptionalString(
             stringArgument(arguments, "problem_statement")
         ) else {
-            return errorResult("`problem_statement` must not be empty.")
+            return .error("`problem_statement` must not be empty.")
         }
         guard let recommendedDuration = intArgument(arguments, "recommended_duration"), recommendedDuration >= 0 else {
-            return errorResult("`recommended_duration` is required and must be zero or greater.")
+            return .error("`recommended_duration` is required and must be zero or greater.")
         }
 
         if let error = questionListValidationError(arguments, type: type) {
-            return errorResult(error)
+            return .error(error)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let written = try await (client(for: resolved)).createQuestion(
@@ -884,7 +884,7 @@ extension HackerRankToolProvider {
                 options: questionWriteOptions(arguments)
             )
             guard let questionID = Self.validatedCreatedID(written.id) else {
-                return errorResult("HackerRank created the question but returned no question ID.")
+                return .error("HackerRank created the question but returned no question ID.")
             }
 
             return jsonResult([
@@ -892,7 +892,7 @@ extension HackerRankToolProvider {
                 "created_question": ["id": questionID, "name": written.name ?? name, "type": written.type ?? type]
             ])
         } catch {
-            return errorResult("Couldn't create question: \(toolErrorMessage(error))")
+            return .error("Couldn't create question: \(toolErrorMessage(error))")
         }
     }
 
@@ -902,10 +902,10 @@ extension HackerRankToolProvider {
             return missingArgument("question_id")
         }
         guard let questionID = Self.normalizedOptionalString(rawQuestionID) else {
-            return errorResult("`question_id` must not be empty.")
+            return .error("`question_id` must not be empty.")
         }
         guard Self.hasQuestionUpdate(arguments) else {
-            return errorResult("At least one question field must be provided.")
+            return .error("At least one question field must be provided.")
         }
 
         let rawName = stringArgument(arguments, "name")
@@ -913,21 +913,21 @@ extension HackerRankToolProvider {
         let rawType = stringArgument(arguments, "type")
         let type = Self.normalizedQuestionType(rawType)
         guard rawType == nil || type.map(Self.supportedQuestionTypes.contains) == true else {
-            return errorResult(Self.questionTypeRequirement)
+            return .error(Self.questionTypeRequirement)
         }
 
         let status = Self.normalizedOptionalString(stringArgument(arguments, "status"))?.lowercased()
         guard arguments?["status"] == nil || status.flatMap(QuestionLifecycleStatus.init(rawValue:)) != nil else {
-            return errorResult("`status` is read-only on the HackerRank API and cannot be changed here.")
+            return .error("`status` is read-only on the HackerRank API and cannot be changed here.")
         }
         guard intArgument(arguments, "recommended_duration").map({ $0 >= 0 }) ?? true else {
-            return errorResult("`recommended_duration` must be zero or greater.")
+            return .error("`recommended_duration` must be zero or greater.")
         }
 
         if let error = questionUpdateValidationError(arguments, name: name, type: type) {
-            return errorResult(error)
+            return .error(error)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let written = try await (client(for: resolved)).updateQuestionMetadata(
@@ -951,7 +951,7 @@ extension HackerRankToolProvider {
                 ]
             ])
         } catch {
-            return errorResult("Couldn't update question: \(toolErrorMessage(error))")
+            return .error("Couldn't update question: \(toolErrorMessage(error))")
         }
     }
 
@@ -1001,11 +1001,11 @@ extension HackerRankToolProvider {
             return missingArgument("question_id")
         }
         guard Self.normalizedOptionalString(rawQuestionID) != nil else {
-            return errorResult("`question_id` must not be empty.")
+            return .error("`question_id` must not be empty.")
         }
-        guard resolveAccount(account) != nil else { return errorResult("No account configured.") }
+        guard resolveAccount(account) != nil else { return .error("No account configured.") }
 
-        return errorResult("Deleting questions is no longer supported by the HackerRank API.")
+        return .error("Deleting questions is no longer supported by the HackerRank API.")
     }
 
     @MainActor
@@ -1017,12 +1017,12 @@ extension HackerRankToolProvider {
             return missingArgument("testcase_id")
         }
         guard let questionID = Self.normalizedOptionalString(rawQuestionID) else {
-            return errorResult("`question_id` must not be empty.")
+            return .error("`question_id` must not be empty.")
         }
         guard let testcaseID = Self.normalizedOptionalString(rawTestcaseID) else {
-            return errorResult("`testcase_id` must not be empty.")
+            return .error("`testcase_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).deleteTestcase(
@@ -1034,7 +1034,7 @@ extension HackerRankToolProvider {
                 "deleted": true
             ])
         } catch {
-            return errorResult("Couldn't delete testcase: \(toolErrorMessage(error))")
+            return .error("Couldn't delete testcase: \(toolErrorMessage(error))")
         }
     }
 
@@ -1044,15 +1044,15 @@ extension HackerRankToolProvider {
             return missingArgument("question_id")
         }
         guard let questionID = Self.normalizedOptionalString(rawQuestionID) else {
-            return errorResult("`question_id` must not be empty.")
+            return .error("`question_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).deleteAllTestcases(questionID: questionID)
             return jsonResult(["account": resolved.label, "question_id": questionID, "deleted_all_testcases": true])
         } catch {
-            return errorResult("Couldn't delete testcases: \(toolErrorMessage(error))")
+            return .error("Couldn't delete testcases: \(toolErrorMessage(error))")
         }
     }
 
@@ -1063,16 +1063,16 @@ extension HackerRankToolProvider {
         guard let rawName = stringArgument(arguments, "name") else { return missingArgument("name") }
 
         let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return errorResult("`name` must not be empty.") }
+        guard !name.isEmpty else { return .error("`name` must not be empty.") }
         guard TeamNameValidation.isValid(name) else {
-            return errorResult("`name` can be at most \(TeamNameValidation.maxLength) characters.")
+            return .error("`name` can be at most \(TeamNameValidation.maxLength) characters.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let created = try await (client(for: resolved)).createTeam(name: name)
             guard let teamID = Self.validatedCreatedID(created.id) else {
-                return errorResult("HackerRank created the team but returned no team ID.")
+                return .error("HackerRank created the team but returned no team ID.")
             }
 
             return jsonResult([
@@ -1080,7 +1080,7 @@ extension HackerRankToolProvider {
                 "created_team": ["id": teamID, "name": created.name ?? name]
             ])
         } catch {
-            return errorResult("Couldn't create team: \(toolErrorMessage(error))")
+            return .error("Couldn't create team: \(toolErrorMessage(error))")
         }
     }
 
@@ -1088,7 +1088,7 @@ extension HackerRankToolProvider {
     private func updateTeamTool(_ arguments: [String: Value]?, account: String?) async -> CallTool.Result {
         guard let rawTeamID = stringArgument(arguments, "team_id") else { return missingArgument("team_id") }
         guard let teamID = Self.normalizedOptionalString(rawTeamID) else {
-            return errorResult("`team_id` must not be empty.")
+            return .error("`team_id` must not be empty.")
         }
 
         let allowedInviteRoles = ["recruiter", "interviewer", "developer"]
@@ -1100,24 +1100,24 @@ extension HackerRankToolProvider {
         let locations = stringArrayArgument(arguments, "locations", preservingEmpty: true)
         let departments = stringArrayArgument(arguments, "departments", preservingEmpty: true)
         for key in ["locations", "departments"] where hasInvalidStringArrayElements(arguments, key) {
-            return errorResult("`\(key)` must contain only non-empty strings.")
+            return .error("`\(key)` must contain only non-empty strings.")
         }
-        guard rawName == nil || name != nil else { return errorResult("`name` must not be empty.") }
+        guard rawName == nil || name != nil else { return .error("`name` must not be empty.") }
         guard inviteAs.map(allowedInviteRoles.contains) ?? true else {
-            return errorResult("`invite_as` must be recruiter, interviewer, or developer.")
+            return .error("`invite_as` must be recruiter, interviewer, or developer.")
         }
         guard recruiterCap.map({ $0 >= 0 }) ?? true else {
-            return errorResult("`recruiter_cap` must be zero or greater.")
+            return .error("`recruiter_cap` must be zero or greater.")
         }
         guard developerCap.map({ $0 >= 0 }) ?? true else {
-            return errorResult("`developer_cap` must be zero or greater.")
+            return .error("`developer_cap` must be zero or greater.")
         }
         guard name != nil || recruiterCap != nil || developerCap != nil || inviteAs != nil ||
             locations != nil || departments != nil
         else {
-            return errorResult("At least one team field must be provided.")
+            return .error("At least one team field must be provided.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let updated = try await (client(for: resolved)).updateTeam(
@@ -1135,7 +1135,7 @@ extension HackerRankToolProvider {
             return jsonResult(["account": resolved.label,
                                "updated_team": ["id": updatedID, "name": updated.name]])
         } catch {
-            return errorResult("Couldn't update team: \(toolErrorMessage(error))")
+            return .error("Couldn't update team: \(toolErrorMessage(error))")
         }
     }
 
@@ -1143,15 +1143,15 @@ extension HackerRankToolProvider {
     private func deleteTeamTool(_ arguments: [String: Value]?, account: String?) async -> CallTool.Result {
         guard let rawTeamID = stringArgument(arguments, "team_id") else { return missingArgument("team_id") }
         guard let teamID = Self.normalizedOptionalString(rawTeamID) else {
-            return errorResult("`team_id` must not be empty.")
+            return .error("`team_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).deleteTeam(id: teamID)
             return jsonResult(["account": resolved.label, "deleted_team_id": teamID, "deleted": true])
         } catch {
-            return errorResult("Couldn't delete team: \(toolErrorMessage(error))")
+            return .error("Couldn't delete team: \(toolErrorMessage(error))")
         }
     }
 
@@ -1160,12 +1160,12 @@ extension HackerRankToolProvider {
         guard let rawTeamID = stringArgument(arguments, "team_id") else { return missingArgument("team_id") }
         guard let rawEmail = stringArgument(arguments, "email") else { return missingArgument("email") }
         guard let teamID = Self.normalizedOptionalString(rawTeamID) else {
-            return errorResult("`team_id` must not be empty.")
+            return .error("`team_id` must not be empty.")
         }
 
         let email = rawEmail.trimmingCharacters(in: .whitespacesAndNewlines)
         guard EmailValidation.isLikelyValid(email) else {
-            return errorResult("`email` must be a valid email address.")
+            return .error("`email` must be a valid email address.")
         }
 
         let allowedRoles = ["recruiter", "interviewer", "developer"]
@@ -1173,14 +1173,14 @@ extension HackerRankToolProvider {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         guard role.map(allowedRoles.contains) ?? true else {
-            return errorResult("`role` must be recruiter, interviewer, or developer.")
+            return .error("`role` must be recruiter, interviewer, or developer.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         let firstName = Self.normalizedOptionalString(stringArgument(arguments, "first_name"))
             ?? email.split(separator: "@", maxSplits: 1).first.map(String.init)
             ?? email
-        guard !firstName.isEmpty else { return errorResult("`first_name` must not be empty.") }
+        guard !firstName.isEmpty else { return .error("`first_name` must not be empty.") }
 
         do {
             let created = try await (client(for: resolved)).createUser(
@@ -1190,7 +1190,7 @@ extension HackerRankToolProvider {
                 teamIDs: [teamID]
             )
             guard let memberID = Self.validatedCreatedID(created.id) else {
-                return errorResult("HackerRank added the team member but returned no user ID.")
+                return .error("HackerRank added the team member but returned no user ID.")
             }
 
             return jsonResult([
@@ -1198,7 +1198,7 @@ extension HackerRankToolProvider {
                 "added_member": ["id": memberID, "email": created.email ?? email]
             ])
         } catch {
-            return errorResult("Couldn't add team member: \(toolErrorMessage(error))")
+            return .error("Couldn't add team member: \(toolErrorMessage(error))")
         }
     }
 
@@ -1207,12 +1207,12 @@ extension HackerRankToolProvider {
         guard let rawTeamID = stringArgument(arguments, "team_id") else { return missingArgument("team_id") }
         guard let rawUserID = stringArgument(arguments, "user_id") else { return missingArgument("user_id") }
         guard let teamID = Self.normalizedOptionalString(rawTeamID) else {
-            return errorResult("`team_id` must not be empty.")
+            return .error("`team_id` must not be empty.")
         }
         guard let userID = Self.normalizedOptionalString(rawUserID) else {
-            return errorResult("`user_id` must not be empty.")
+            return .error("`user_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let result = try await (client(for: resolved)).addTeamMember(
@@ -1225,7 +1225,7 @@ extension HackerRankToolProvider {
                 "added_member": ["team_id": result.team ?? teamID, "user_id": result.user ?? userID]
             ])
         } catch {
-            return errorResult("Couldn't add team member: \(toolErrorMessage(error))")
+            return .error("Couldn't add team member: \(toolErrorMessage(error))")
         }
     }
 
@@ -1236,9 +1236,9 @@ extension HackerRankToolProvider {
 
         let teamID = rawTeamID.trimmingCharacters(in: .whitespacesAndNewlines)
         let userID = rawUserID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !teamID.isEmpty else { return errorResult("`team_id` must not be empty.") }
-        guard !userID.isEmpty else { return errorResult("`user_id` must not be empty.") }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard !teamID.isEmpty else { return .error("`team_id` must not be empty.") }
+        guard !userID.isEmpty else { return .error("`user_id` must not be empty.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).removeTeamMember(teamID: teamID, userID: userID)
@@ -1246,7 +1246,7 @@ extension HackerRankToolProvider {
                 "account": resolved.label, "team_id": teamID, "removed_user_id": userID, "removed": true
             ])
         } catch {
-            return errorResult("Couldn't remove team member: \(toolErrorMessage(error))")
+            return .error("Couldn't remove team member: \(toolErrorMessage(error))")
         }
     }
 
@@ -1254,7 +1254,7 @@ extension HackerRankToolProvider {
 
     @MainActor
     private func createPadTool(_ arguments: [String: Value]?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let created = try await (client(for: resolved))
@@ -1262,7 +1262,7 @@ extension HackerRankToolProvider {
             let createdID = Self.validatedCreatedID(created.id)
             let createdURL = created.url.flatMap(remoteWebURL(from:))?.absoluteString
             guard createdID != nil || createdURL != nil else {
-                return errorResult("HackerRank created the Pad but returned no usable ID or URL.")
+                return .error("HackerRank created the Pad but returned no usable ID or URL.")
             }
 
             return jsonResult([
@@ -1270,7 +1270,7 @@ extension HackerRankToolProvider {
                 "created_interview": ["id": createdID ?? "", "url": createdURL ?? ""]
             ])
         } catch {
-            return errorResult("Couldn't create Pad: \(toolErrorMessage(error))")
+            return .error("Couldn't create Pad: \(toolErrorMessage(error))")
         }
     }
 
@@ -1279,20 +1279,20 @@ extension HackerRankToolProvider {
         guard let rawTitle = stringArgument(arguments, "title") else { return missingArgument("title") }
         guard let fromText = stringArgument(arguments, "from") else { return missingArgument("from") }
         guard let title = Self.normalizedOptionalString(rawTitle) else {
-            return errorResult("`title` must not be empty.")
+            return .error("`title` must not be empty.")
         }
         guard let from = parseTimestamp(fromText) else {
-            return errorResult("`from` must be an ISO-8601 timestamp, e.g. 2026-07-01T14:00:00Z.")
+            return .error("`from` must be an ISO-8601 timestamp, e.g. 2026-07-01T14:00:00Z.")
         }
         guard from > Date() else {
-            return errorResult("`from` must be a future timestamp.")
+            return .error("`from` must be a future timestamp.")
         }
 
         let candidateEmail = stringArgument(arguments, "candidate_email")?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let notes = stringArgument(arguments, "notes")
         guard candidateEmail.map({ $0.isEmpty || EmailValidation.isLikelyValid($0) }) ?? true else {
-            return errorResult("`candidate_email` must be a valid email address.")
+            return .error("`candidate_email` must be a valid email address.")
         }
 
         if let issue = InterviewScheduleValidation.textIssue(
@@ -1300,9 +1300,9 @@ extension HackerRankToolProvider {
             candidateEmail: candidateEmail,
             notes: notes
         ) {
-            return errorResult(issue)
+            return .error(issue)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let created = try await (client(for: resolved)).scheduleInterview(
@@ -1316,7 +1316,7 @@ extension HackerRankToolProvider {
             let createdID = Self.validatedCreatedID(created.id)
             let createdURL = created.url.flatMap(remoteWebURL(from:))?.absoluteString
             guard createdID != nil || createdURL != nil else {
-                return errorResult("HackerRank scheduled the interview but returned no usable ID or URL.")
+                return .error("HackerRank scheduled the interview but returned no usable ID or URL.")
             }
 
             return jsonResult([
@@ -1324,7 +1324,7 @@ extension HackerRankToolProvider {
                 "scheduled_interview": ["id": createdID ?? "", "url": createdURL ?? ""]
             ])
         } catch {
-            return errorResult("Couldn't schedule interview: \(toolErrorMessage(error))")
+            return .error("Couldn't schedule interview: \(toolErrorMessage(error))")
         }
     }
 
@@ -1334,15 +1334,15 @@ extension HackerRankToolProvider {
             return missingArgument("interview_id")
         }
         guard let interviewID = Self.normalizedOptionalString(rawInterviewID) else {
-            return errorResult("`interview_id` must not be empty.")
+            return .error("`interview_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).deleteInterview(id: interviewID)
             return jsonResult(["account": resolved.label, "deleted_interview_id": interviewID, "deleted": true])
         } catch {
-            return errorResult("Couldn't delete interview: \(toolErrorMessage(error))")
+            return .error("Couldn't delete interview: \(toolErrorMessage(error))")
         }
     }
 
@@ -1352,11 +1352,11 @@ extension HackerRankToolProvider {
         account: String?
     ) async -> CallTool.Result {
         if arguments?["team_share"] != nil {
-            return errorResult("`team_share` is deprecated and cannot change template sharing.")
+            return .error("`team_share` is deprecated and cannot change template sharing.")
         }
         guard let rawName = stringArgument(arguments, "name") else { return missingArgument("name") }
         guard let name = Self.normalizedOptionalString(rawName) else {
-            return errorResult("`name` must not be empty.")
+            return .error("`name` must not be empty.")
         }
 
         let title = Self.normalizedOptionalString(stringArgument(arguments, "title"))
@@ -1364,9 +1364,9 @@ extension HackerRankToolProvider {
         if let issue = InterviewTemplateValidation.textIssue(
             name: name, title: title, description: description
         ) {
-            return errorResult(issue)
+            return .error(issue)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let template = try await (client(for: resolved)).createInterviewTemplate(
@@ -1377,7 +1377,7 @@ extension HackerRankToolProvider {
             )
             return interviewTemplateResult(template, account: resolved.label)
         } catch {
-            return errorResult("Couldn't create interview template: \(toolErrorMessage(error))")
+            return .error("Couldn't create interview template: \(toolErrorMessage(error))")
         }
     }
 
@@ -1389,31 +1389,31 @@ extension HackerRankToolProvider {
         guard let templateID = intArgument(arguments, "template_id") else {
             return missingArgument("template_id")
         }
-        guard templateID > 0 else { return errorResult("`template_id` must be greater than zero.") }
+        guard templateID > 0 else { return .error("`template_id` must be greater than zero.") }
 
         let name = Self.normalizedOptionalString(stringArgument(arguments, "name"))
         if arguments?["name"] != nil, name == nil {
-            return errorResult("`name` must not be empty.")
+            return .error("`name` must not be empty.")
         }
         let title = stringArgument(arguments, "title")?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let description = stringArgument(arguments, "description")?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if arguments?["team_share"] != nil {
-            return errorResult("`team_share` is deprecated and cannot change template sharing.")
+            return .error("`team_share` is deprecated and cannot change template sharing.")
         }
         guard arguments?["name"] != nil || arguments?["role_id"] != nil
             || arguments?["scorecard_id"] != nil
         else {
-            return errorResult("At least one of `name`, `role_id`, or `scorecard_id` must be provided.")
+            return .error("At least one of `name`, `role_id`, or `scorecard_id` must be provided.")
         }
 
         if let issue = InterviewTemplateValidation.textIssue(
             name: name, title: title, description: description
         ) {
-            return errorResult(issue)
+            return .error(issue)
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let template = try await (client(for: resolved)).updateInterviewTemplate(
@@ -1426,7 +1426,7 @@ extension HackerRankToolProvider {
             )
             return interviewTemplateResult(template, account: resolved.label)
         } catch {
-            return errorResult("Couldn't update interview template: \(toolErrorMessage(error))")
+            return .error("Couldn't update interview template: \(toolErrorMessage(error))")
         }
     }
 
@@ -1438,8 +1438,8 @@ extension HackerRankToolProvider {
         guard let templateID = intArgument(arguments, "template_id") else {
             return missingArgument("template_id")
         }
-        guard templateID > 0 else { return errorResult("`template_id` must be greater than zero.") }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard templateID > 0 else { return .error("`template_id` must be greater than zero.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             _ = try await (client(for: resolved)).deleteInterviewTemplate(id: templateID)
@@ -1449,13 +1449,13 @@ extension HackerRankToolProvider {
                 "deleted": true
             ])
         } catch {
-            return errorResult("Couldn't delete interview template: \(toolErrorMessage(error))")
+            return .error("Couldn't delete interview template: \(toolErrorMessage(error))")
         }
     }
 
     private func interviewTemplateResult(_ template: InterviewTemplate, account: String) -> CallTool.Result {
         guard let id = template.id, id > 0 else {
-            return errorResult("HackerRank saved the interview template but returned no usable ID.")
+            return .error("HackerRank saved the interview template but returned no usable ID.")
         }
 
         return jsonResult([
@@ -1483,15 +1483,15 @@ extension HackerRankToolProvider {
             return missingArgument("candidate_id")
         }
         guard let title = Self.normalizedOptionalString(rawTitle) else {
-            return errorResult("`title` must not be empty.")
+            return .error("`title` must not be empty.")
         }
         guard let requisitionID = Self.normalizedOptionalString(rawRequisitionID) else {
-            return errorResult("`requisition_id` must not be empty.")
+            return .error("`requisition_id` must not be empty.")
         }
         guard let candidateID = Self.normalizedOptionalString(rawCandidateID) else {
-            return errorResult("`candidate_id` must not be empty.")
+            return .error("`candidate_id` must not be empty.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let result = try await (client(for: resolved)).createATSCodePairInvite(
@@ -1503,7 +1503,7 @@ extension HackerRankToolProvider {
             let createdID = Self.validatedCreatedID(result.id)
             let createdURL = result.url.flatMap(remoteWebURL(from:))?.absoluteString
             guard createdID != nil || createdURL != nil else {
-                return errorResult("HackerRank created the CodePair invite but returned no usable ID or URL.")
+                return .error("HackerRank created the CodePair invite but returned no usable ID or URL.")
             }
 
             return jsonResult([
@@ -1516,7 +1516,7 @@ extension HackerRankToolProvider {
                 ]
             ])
         } catch {
-            return errorResult("Couldn't create ATS CodePair invite: \(toolErrorMessage(error))")
+            return .error("Couldn't create ATS CodePair invite: \(toolErrorMessage(error))")
         }
     }
 
@@ -1535,20 +1535,20 @@ extension HackerRankToolProvider {
         }
         guard let rawEmail = stringArgument(arguments, "email") else { return missingArgument("email") }
         guard let testID = Self.normalizedOptionalString(rawTestID) else {
-            return errorResult("`test_id` must not be empty.")
+            return .error("`test_id` must not be empty.")
         }
         guard let requisitionID = Self.normalizedOptionalString(rawRequisitionID) else {
-            return errorResult("`requisition_id` must not be empty.")
+            return .error("`requisition_id` must not be empty.")
         }
         guard let candidateID = Self.normalizedOptionalString(rawCandidateID) else {
-            return errorResult("`candidate_id` must not be empty.")
+            return .error("`candidate_id` must not be empty.")
         }
 
         let email = rawEmail.trimmingCharacters(in: .whitespacesAndNewlines)
         guard EmailValidation.isLikelyValid(email) else {
-            return errorResult("`email` must be a valid email address.")
+            return .error("`email` must be a valid email address.")
         }
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let result = try await (client(for: resolved)).createATSCodeScreenInvite(
@@ -1561,7 +1561,7 @@ extension HackerRankToolProvider {
             let createdID = Self.validatedCreatedID(result.id)
             let createdURL = result.url.flatMap(remoteWebURL(from:))?.absoluteString
             guard createdID != nil || createdURL != nil else {
-                return errorResult("HackerRank created the CodeScreen invite but returned no usable ID or URL.")
+                return .error("HackerRank created the CodeScreen invite but returned no usable ID or URL.")
             }
 
             return jsonResult([
@@ -1574,7 +1574,7 @@ extension HackerRankToolProvider {
                 ]
             ])
         } catch {
-            return errorResult("Couldn't create ATS CodeScreen invite: \(toolErrorMessage(error))")
+            return .error("Couldn't create ATS CodeScreen invite: \(toolErrorMessage(error))")
         }
     }
 }

@@ -27,7 +27,7 @@ extension HackerRankToolProvider {
         case "list_users":
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listUsers(cursor: cursor, account: account)
@@ -35,23 +35,23 @@ extension HackerRankToolProvider {
         case "list_teams":
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listTeams(cursor: cursor, account: account)
 
-        default: return errorResult("Unknown tool: \(name)")
+        default: return .error("Unknown tool: \(name)")
         }
     }
 
     @MainActor
     private func listUsers(cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).usersPage(after: cursor)
             guard Self.allResourceIDsUsable(page.items.map(\.id)) else {
-                return errorResult("HackerRank returned a user without a usable ID.")
+                return .error("HackerRank returned a user without a usable ID.")
             }
 
             let items = page.items.map {
@@ -63,18 +63,18 @@ extension HackerRankToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list users: \(toolErrorMessage(error))")
+            return .error("Couldn't list users: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func listTeams(cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).teamsPage(after: cursor)
             guard Self.allResourceIDsUsable(page.items.map(\.id)) else {
-                return errorResult("HackerRank returned a team without a usable ID.")
+                return .error("HackerRank returned a team without a usable ID.")
             }
 
             let items = page.items.map { team in
@@ -90,7 +90,7 @@ extension HackerRankToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list teams: \(toolErrorMessage(error))")
+            return .error("Couldn't list teams: \(toolErrorMessage(error))")
         }
     }
 }
