@@ -87,9 +87,9 @@ extension HackerRankProvider {
             let value = try await client.resourceJSON(path: request.path, after: request.cursor, query: request.query)
             return try encodedResult(value)
         } catch let error as ReadArgumentError {
-            return errorResult(error.message)
+            return .error(error.message)
         } catch {
-            return errorResult(toolErrorMessage(error))
+            return .error(toolErrorMessage(error))
         }
     }
 }
@@ -169,5 +169,5 @@ private func encodedResult(_ value: some Encodable) throws -> CallTool.Result {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
     let data = try encoder.encode(value)
-    return CallTool.Result(content: [.text(text: String(decoding: data, as: UTF8.self), annotations: nil, _meta: nil)])
+    return .text(String(decoding: data, as: UTF8.self))
 }

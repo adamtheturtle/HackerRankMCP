@@ -10,7 +10,7 @@ extension HackerRankToolProvider {
 
     @MainActor
     func callRead(_ operation: ReadOperation, arguments: [String: Value]?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let accounts = try HackerRankMCPAccountSet(accounts: [resolved])
@@ -18,7 +18,7 @@ extension HackerRankToolProvider {
             let reader = HackerRankProvider(accountSet: accounts, clientCache: cache)
             return await reader.read(operation, arguments: arguments, account: resolved)
         } catch {
-            return errorResult(toolErrorMessage(error))
+            return .error(toolErrorMessage(error))
         }
     }
 }

@@ -13,10 +13,10 @@ extension HackerRankToolProvider {
     func callFullAPI(_ name: String, arguments: [String: Value]?, account: String?) async -> CallTool.Result {
         do {
             guard let operation = try HackerRankClient.apiCatalogue().operations.first(where: { $0.id == name }) else {
-                return errorResult("Unknown tool: \(name)")
+                return .error("Unknown tool: \(name)")
             }
-            guard allowWrites || !operation.isWrite else { return errorResult(writeDisabledMessage) }
-            guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+            guard allowWrites || !operation.isWrite else { return .error(writeDisabledMessage) }
+            guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
             let input = try fullAPIInputs(arguments)
             let client = try await client(for: resolved)
@@ -27,15 +27,11 @@ extension HackerRankToolProvider {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
             let data = try encoder.encode(result)
-            return CallTool.Result(content: [.text(
-                text: String(data: data, encoding: .utf8) ?? "{}",
-                annotations: nil,
-                _meta: nil
-            )])
+            return .text(String(data: data, encoding: .utf8) ?? "{}")
         } catch let HackerRankError.http(0, message) {
-            return errorResult(message)
+            return .error(message)
         } catch {
-            return errorResult(toolErrorMessage(error))
+            return .error(toolErrorMessage(error))
         }
     }
 }

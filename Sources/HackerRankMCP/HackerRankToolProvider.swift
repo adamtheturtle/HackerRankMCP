@@ -21,7 +21,7 @@ private struct SearchHits<Item> {
 
 // Complete shared HackerRank tools with live host account and client injection.
 // swiftlint:disable:next type_body_length
-public struct HackerRankToolProvider: MCPToolProvider {
+public struct HackerRankToolProvider: Sendable {
     private let context: @Sendable @MainActor () -> HackerRankMCPContext
     private let makeClient: @Sendable (HackerRankMCPAccount) async throws -> HackerRankClient
     let allowWrites: Bool
@@ -44,7 +44,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
         try await makeClient(account)
     }
 
-    public func tools() async -> [Tool] {
+    public var tools: [Tool] {
         // Read tools are always advertised; write tools only when the user has opted in (#73).
         mcpTools(from: Self.descriptors + Self.additionalReadDescriptors + (allowWrites ? Self.writeDescriptors : []))
     }
@@ -58,17 +58,17 @@ public struct HackerRankToolProvider: MCPToolProvider {
         let accountHasWrongType = arguments?["account"] != nil && account == nil
         let accountError = accountHasWrongType ? nil : await accountResolutionError(account)
         return if !Self.isKnownTool(name) {
-            errorResult("Unknown tool: \(name)")
+            .error("Unknown tool: \(name)")
         } else if let unknown = Self.unknownArgument(in: arguments, toolName: name) {
-            errorResult("Unknown argument “\(unknown)” for tool \(name).")
+            .error("Unknown argument “\(unknown)” for tool \(name).")
         } else if let wrongBoolean = Self.wrongTypedBooleanArgument(in: arguments, toolName: name) {
-            errorResult("`\(wrongBoolean)` must be a boolean.")
+            .error("`\(wrongBoolean)` must be a boolean.")
         } else if let wrongInteger = Self.wrongTypedIntegerArgument(in: arguments, toolName: name) {
-            errorResult("`\(wrongInteger)` must be an integer.")
+            .error("`\(wrongInteger)` must be an integer.")
         } else if accountHasWrongType {
-            errorResult("`account` must be a string.")
+            .error("`account` must be a string.")
         } else if let accountError {
-            errorResult(accountError)
+            .error(accountError)
         } else {
             await dispatchTool(name, arguments: arguments, account: account)
         }
@@ -87,7 +87,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
         // while it isn't advertised (#73).
         if Self.isWriteTool(name) {
             guard allowWrites else {
-                return errorResult(writeDisabledMessage)
+                return .error(writeDisabledMessage)
             }
 
             return await callWriteTool(name, arguments: arguments, account: account)
@@ -103,7 +103,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
         case "list_tests":
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listTests(cursor: cursor, account: account)
@@ -111,7 +111,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
         case "list_questions":
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listQuestions(cursor: cursor, account: account)
@@ -119,7 +119,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
         case "list_interviews":
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listInterviews(cursor: cursor, account: account)
@@ -140,7 +140,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
             return await callPeopleSearchTool(name, arguments: arguments, account: account)
 
         default:
-            return errorResult("Unknown tool: \(name)")
+            return .error("Unknown tool: \(name)")
         }
     }
 
@@ -248,7 +248,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
     }
 
     private func invalidSearchQuery() -> CallTool.Result {
-        errorResult("`query` must contain non-whitespace text.")
+        .error("`query` must contain non-whitespace text.")
     }
 
     // swiftlint:disable:next cyclomatic_complexity function_body_length
@@ -257,12 +257,12 @@ public struct HackerRankToolProvider: MCPToolProvider {
         case "list_candidates":
             guard let rawTestID = stringArgument(arguments, "test_id") else { return missingArgument("test_id") }
             guard let testID = Self.normalizedOptionalString(rawTestID) else {
-                return errorResult("`test_id` must not be empty.")
+                return .error("`test_id` must not be empty.")
             }
 
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listCandidates(
@@ -274,13 +274,13 @@ public struct HackerRankToolProvider: MCPToolProvider {
         case "candidate_report_pdf":
             guard let rawTestID = stringArgument(arguments, "test_id") else { return missingArgument("test_id") }
             guard let testID = Self.normalizedOptionalString(rawTestID) else {
-                return errorResult("`test_id` must not be empty.")
+                return .error("`test_id` must not be empty.")
             }
             guard let rawCandidateID = stringArgument(arguments, "candidate_id") else {
                 return missingArgument("candidate_id")
             }
             guard let candidateID = Self.normalizedOptionalString(rawCandidateID) else {
-                return errorResult("`candidate_id` must not be empty.")
+                return .error("`candidate_id` must not be empty.")
             }
 
             return await candidateReportPDF(testID: testID, candidateID: candidateID, account: account)
@@ -290,7 +290,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 return missingArgument("template_id")
             }
             guard let templateID = Self.normalizedOptionalString(rawTemplateID) else {
-                return errorResult("`template_id` must not be empty.")
+                return .error("`template_id` must not be empty.")
             }
 
             return await getInviteTemplate(templateID: templateID, account: account)
@@ -300,7 +300,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 return missingArgument("template_id")
             }
             guard templateID > 0 else {
-                return errorResult("`template_id` must be greater than zero.")
+                return .error("`template_id` must be greater than zero.")
             }
 
             return await getInterviewTemplate(templateID: templateID, account: account)
@@ -311,7 +311,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
 
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await searchTests(query: query, cursor: cursor, account: account)
@@ -322,7 +322,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
 
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await searchQuestions(query: query, cursor: cursor, account: account)
@@ -333,13 +333,13 @@ public struct HackerRankToolProvider: MCPToolProvider {
 
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await searchInterviews(query: query, cursor: cursor, account: account)
 
         default:
-            return errorResult("Unknown tool: \(name)")
+            return .error("Unknown tool: \(name)")
         }
     }
 
@@ -352,12 +352,12 @@ public struct HackerRankToolProvider: MCPToolProvider {
         case "list_invite_templates":
             let access = Self.normalizedOptionalString(stringArgument(arguments, "access"))?.lowercased()
             guard access.map({ ["company", "private"].contains($0) }) ?? true else {
-                return errorResult("`access` must be company or private.")
+                return .error("`access` must be company or private.")
             }
 
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listInviteTemplates(cursor: cursor, access: access, account: account)
@@ -365,13 +365,13 @@ public struct HackerRankToolProvider: MCPToolProvider {
         case "list_interview_templates":
             let cursor = Self.normalizedOptionalString(stringArgument(arguments, "cursor"))
             guard arguments?["cursor"] == nil || cursor != nil else {
-                return errorResult("`cursor` must not be empty.")
+                return .error("`cursor` must not be empty.")
             }
 
             return await listInterviewTemplates(cursor: cursor, account: account)
 
         default:
-            return errorResult("Unknown tool: \(name)")
+            return .error("Unknown tool: \(name)")
         }
     }
 
@@ -435,12 +435,12 @@ public struct HackerRankToolProvider: MCPToolProvider {
 
     @MainActor
     private func listTests(cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).testsPage(after: cursor)
             guard Self.allResourceIDsUsable(page.items.map(\.id)) else {
-                return errorResult("HackerRank returned a test without a usable ID.")
+                return .error("HackerRank returned a test without a usable ID.")
             }
 
             let items = page.items.map {
@@ -452,18 +452,18 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list tests: \(toolErrorMessage(error))")
+            return .error("Couldn't list tests: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func listQuestions(cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).questionsPage(after: cursor)
             guard Self.allResourceIDsUsable(page.items.map(\.id)) else {
-                return errorResult("HackerRank returned a question without a usable ID.")
+                return .error("HackerRank returned a question without a usable ID.")
             }
 
             let items = page.items.map {
@@ -475,18 +475,18 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list questions: \(toolErrorMessage(error))")
+            return .error("Couldn't list questions: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func listInterviews(cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).interviewsPage(after: cursor)
             guard Self.allResourceIDsUsable(page.items.map(\.id)) else {
-                return errorResult("HackerRank returned an interview without a usable ID.")
+                return .error("HackerRank returned an interview without a usable ID.")
             }
 
             let items = page.items.map {
@@ -498,13 +498,13 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list interviews: \(toolErrorMessage(error))")
+            return .error("Couldn't list interviews: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func listCandidates(testID: String, cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).candidatesPage(
@@ -513,7 +513,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
             )
             let items = page.items.compactMap(Self.candidatePayload)
             guard items.count == page.items.count else {
-                return errorResult("HackerRank returned a candidate without a usable ID.")
+                return .error("HackerRank returned a candidate without a usable ID.")
             }
 
             return jsonResult(pageMetadata(page).merging([
@@ -521,13 +521,13 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list candidates: \(toolErrorMessage(error))")
+            return .error("Couldn't list candidates: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func candidateReportPDF(testID: String, candidateID: String, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let pdf = try await (client(for: resolved)).candidateReportPDF(
@@ -535,7 +535,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 candidateID: candidateID
             )
             guard let url = Self.candidateReportURL(primary: pdf.url, fallback: pdf.pdfURL) else {
-                return errorResult("HackerRank returned no usable candidate report PDF URL.")
+                return .error("HackerRank returned no usable candidate report PDF URL.")
             }
 
             return jsonResult([
@@ -545,13 +545,13 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 "url": url
             ])
         } catch {
-            return errorResult("Couldn't fetch candidate report PDF: \(toolErrorMessage(error))")
+            return .error("Couldn't fetch candidate report PDF: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func listInviteTemplates(cursor: String?, access: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).inviteTemplatesPage(
@@ -563,18 +563,18 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list invite templates: \(toolErrorMessage(error))")
+            return .error("Couldn't list invite templates: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func getInviteTemplate(templateID: String, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let template = try await (client(for: resolved)).inviteTemplate(id: templateID)
             guard let responseID = Self.validatedCreatedID(template.id) else {
-                return errorResult("HackerRank returned an invite template without a usable ID.")
+                return .error("HackerRank returned an invite template without a usable ID.")
             }
 
             return jsonResult([
@@ -587,13 +587,13 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 ]
             ])
         } catch {
-            return errorResult("Couldn't get invite template: \(toolErrorMessage(error))")
+            return .error("Couldn't get invite template: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func listInterviewTemplates(cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let page = try await (client(for: resolved)).interviewTemplatesPage(after: cursor)
@@ -603,18 +603,18 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 "next_cursor": page.next ?? NSNull()
             ]) { _, value in value })
         } catch {
-            return errorResult("Couldn't list interview templates: \(toolErrorMessage(error))")
+            return .error("Couldn't list interview templates: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func getInterviewTemplate(templateID: Int, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let template = try await (client(for: resolved)).interviewTemplate(id: templateID)
             guard let responseID = Self.validatedPositiveID(template.id) else {
-                return errorResult("HackerRank returned an interview template without a usable ID.")
+                return .error("HackerRank returned an interview template without a usable ID.")
             }
 
             return jsonResult([
@@ -631,7 +631,7 @@ public struct HackerRankToolProvider: MCPToolProvider {
                 ] as [String: Any]
             ])
         } catch {
-            return errorResult("Couldn't get interview template: \(toolErrorMessage(error))")
+            return .error("Couldn't get interview template: \(toolErrorMessage(error))")
         }
     }
 
@@ -719,7 +719,7 @@ extension HackerRankToolProvider {
 
     @MainActor
     private func searchTests(query: String, cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let client = try await (client(for: resolved))
@@ -733,13 +733,13 @@ extension HackerRankToolProvider {
             let items = hits.matches.map { ["id": $0.id, "name": $0.name, "state": $0.state ?? ""] }
             return searchResult(account: resolved, query: query, items: items, hits: hits, key: "matches")
         } catch {
-            return errorResult("Couldn't search tests: \(toolErrorMessage(error))")
+            return .error("Couldn't search tests: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func searchQuestions(query: String, cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let client = try await (client(for: resolved))
@@ -753,13 +753,13 @@ extension HackerRankToolProvider {
             let items = hits.matches.map { ["id": $0.id, "name": $0.name, "type": $0.type] }
             return searchResult(account: resolved, query: query, items: items, hits: hits, key: "matches")
         } catch {
-            return errorResult("Couldn't search questions: \(toolErrorMessage(error))")
+            return .error("Couldn't search questions: \(toolErrorMessage(error))")
         }
     }
 
     @MainActor
     private func searchInterviews(query: String, cursor: String?, account: String?) async -> CallTool.Result {
-        guard let resolved = resolveAccount(account) else { return errorResult("No account configured.") }
+        guard let resolved = resolveAccount(account) else { return .error("No account configured.") }
 
         do {
             let client = try await (client(for: resolved))
@@ -773,7 +773,7 @@ extension HackerRankToolProvider {
             let items = hits.matches.map { ["id": $0.id, "title": $0.title ?? "", "status": $0.status] }
             return searchResult(account: resolved, query: query, items: items, hits: hits, key: "matches")
         } catch {
-            return errorResult("Couldn't search interviews: \(toolErrorMessage(error))")
+            return .error("Couldn't search interviews: \(toolErrorMessage(error))")
         }
     }
 

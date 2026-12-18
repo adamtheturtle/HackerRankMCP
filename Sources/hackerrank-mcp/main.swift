@@ -2,7 +2,6 @@ import Foundation
 import HackerRankKit
 import HackerRankMCP
 import MCP
-import MCPKit
 
 do {
     let arguments = Array(CommandLine.arguments.dropFirst())
@@ -28,13 +27,10 @@ do {
     let accounts = try loadHackerRankMCPAccounts()
     try await validateHackerRankAccountsOnStartup(accounts)
     let provider = HackerRankProvider(accountSet: accounts, allowWrites: try hackerRankMCPWritesEnabled())
-    let server = MCPServer(
-        name: "HackerRank MCP",
-        version: hackerRankMCPVersion,
-        capabilities: .init(tools: .init(listChanged: false)),
-        provider: provider
-    )
-    try await server.run(transport: StdioTransport())
+    let server = Server(name: "HackerRank MCP", version: hackerRankMCPVersion)
+    await provider.registerTools(on: server)
+    try await server.start(transport: StdioTransport())
+    try await server.waitUntilFinished()
 } catch {
     FileHandle.standardError.write(Data("hackerrank-mcp: \(error.localizedDescription)\n".utf8))
     exit(1)

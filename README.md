@@ -12,7 +12,7 @@ Credentials remain in the host application or the standalone server's environmen
 ```swift
 .package(
     url: "https://github.com/adamtheturtle/HackerRankMCP.git",
-    from: "0.5.2"
+    from: "0.6.0"
 )
 ```
 
@@ -22,16 +22,13 @@ Add the `HackerRankMCP` product to an application target, or install and run the
 
 ```swift
 import HackerRankMCP
-import MCPKit
+import MCP
 
 let account = HackerRankMCPAccount(name: "Work", token: token)
 let accounts = try HackerRankMCPAccountSet(accounts: [account])
 let provider = HackerRankProvider(accountSet: accounts)
-let server = MCPServer(
-    name: "My HackerRank integration",
-    version: "1.0.0",
-    provider: provider
-)
+let server = Server(name: "My HackerRank integration", version: "1.0.0")
+await provider.registerTools(on: server)
 ```
 
 ## Standalone server
