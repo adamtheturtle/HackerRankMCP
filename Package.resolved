@@ -1,5 +1,5 @@
 {
-  "originHash" : "9de964c0fce11367ca60864eda0e322f70156652fedb70d3fb8f081930103b77",
+  "originHash" : "4c3a3ca4c0560f0fd403616de6c49c7fb04f2c7425a1530d4c2cc90673e39bca",
   "pins" : [
     {
       "identity" : "hackerrankkit",
@@ -15,7 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/adamtheturtle/MCPKit.git",
       "state" : {
-        "revision" : "61fb72921c29403f232c5272b0f37f8cda8efcbe"
+        "revision" : "9c2cffcf6061f6e7716ca8b8f4e61650543bec1e",
+        "version" : "0.7.0"
       }
     },
     {
