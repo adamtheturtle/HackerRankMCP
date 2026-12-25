@@ -12,7 +12,7 @@ Credentials remain in the host application or the standalone server's environmen
 ```swift
 .package(
     url: "https://github.com/adamtheturtle/HackerRankMCP.git",
-    from: "0.6.0"
+    from: "0.7.0"
 )
 ```
 
@@ -105,7 +105,7 @@ The `api_` catalogue adds all 76 operations, including writes and SCIM provision
 Each tool accepts nested `path`, `query` and `body` objects with schemas generated from the official contract.
 Responses retain HTTP status, headers and JSON, including empty and pending results.
 
-The package uses HackerRankKit 0.12.1 for the complete API contract.
+The package uses HackerRankKit 0.13.0 for the complete API contract.
 
 
 ## Embedding in HackerBuddy
