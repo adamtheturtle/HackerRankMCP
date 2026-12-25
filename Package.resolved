@@ -1,12 +1,12 @@
 {
-  "originHash" : "ed7c269a0d153f13e0fa90ab535aac2dcea0beda7be024f1584c60a00528b756",
+  "originHash" : "085cadf8c3cac39d9ffab1a9aa84548b1882d0f435d117dda315de2a8ffef69f",
   "pins" : [
     {
       "identity" : "hackerrankkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/adamtheturtle/HackerRankKit.git",
       "state" : {
-        "revision" : "fe22dfdf7eee392f693574a7ea76ace56beda6fb"
+        "revision" : "82f0a2c09b7705c50583bd47ef180a8fa2136a8e"
       }
     },
     {
