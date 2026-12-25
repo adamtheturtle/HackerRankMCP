@@ -31,6 +31,12 @@ struct ReadOperationsTests {
                 }
                 return nil
             }.joined()
+            if operation.name == "get_interview_artifacts" {
+                let value = try JSONDecoder().decode(InterviewArtifacts.self, from: Data(output.utf8))
+                let question = try #require(value.questions.first)
+                #expect(question.aiSessionArchives == ["https://example.com/first.zip", "https://example.com/second.zip"])
+                #expect(question.artifacts["ai_sessions_url"]?.state == "unavailable")
+            }
             #expect(!output.contains(account.token))
         }
     }

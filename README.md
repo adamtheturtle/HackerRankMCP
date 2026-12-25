@@ -94,6 +94,10 @@ Enable writes and use `api_update_question` to set the prompt in the request bod
 
 ## Read coverage
 
+For fullstack interview questions, `get_interview_artifacts` returns `ai_session_archives` inside each applicable question’s `artifacts` object.
+These signed workspace ZIP URLs expire after one hour and are ordered oldest first.
+The separate `ai_sessions_url` descriptor can be unavailable while the combined ZIP is being prepared.
+
 The provider exposes all documented v3 read routes: resource details, global candidate search, per-test candidate search, user search, team memberships, test inviters, invite and interview templates, interview transcripts, Interviews V2 artifacts and notes, and offset/cursor audit logs.
 New read tools preserve the complete API JSON response and pagination metadata.
 Artifact reads distinguish available metadata from the pending response and retry delay.
