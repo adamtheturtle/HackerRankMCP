@@ -14,7 +14,7 @@ let package = Package(
             url: "https://github.com/adamtheturtle/MCPKit.git",
             from: "0.7.0"
         ),
-        .package(url: "https://github.com/adamtheturtle/HackerRankKit.git", exact: "0.12.1"),
+        .package(url: "https://github.com/adamtheturtle/HackerRankKit.git", revision: "fe22dfdf7eee392f693574a7ea76ace56beda6fb"),
     ],
     targets: [
         .target(
